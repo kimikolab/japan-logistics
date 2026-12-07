@@ -73,6 +73,8 @@ h2{font-size:13px;margin:0 0 6px;color:var(--muted);font-weight:700;letter-spaci
 .tk span{color:var(--muted)}
 .hrow{display:flex;gap:8px;align-items:baseline;padding:4px 0;border-bottom:1px dashed var(--line);cursor:pointer;width:100%;text-align:left;border-radius:0;border-width:0 0 1px 0;border-style:dashed}
 .hrow small{color:var(--muted)}
+.vrow{align-items:flex-start;font-size:13px}
+.vrow .pill{flex:none;margin-top:3px}
 .next{background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:8px;padding:6px 10px;margin-bottom:6px}
 table{border-collapse:collapse;width:100%;font-size:13px}
 td,th{padding:2px 4px;text-align:right;border-bottom:1px dashed var(--line);font-weight:400}
@@ -139,6 +141,7 @@ button.pulse{animation:pulse 1.6s infinite}
   <aside>
     <section id="city-sec" hidden><h2>選択中の都市</h2><div id="city" class="card"></div></section>
     <section><h2>物流網の健康診断</h2><div id="health"></div></section>
+    <section><h2>地域の声</h2><div id="voices"></div></section>
     <section><h2>変更の結果</h2><div id="results"></div></section>
     <section>
       <h2>路線</h2>
@@ -181,7 +184,7 @@ const fmtG = n => Math.round(n).toLocaleString("ja-JP") + "G";
 const label = c => c.pref === c.name ? c.pref : c.pref + " " + c.name;
 
 if (saveData && saveData.ui) { prefMode = !!saveData.ui.prefMode; findMode = !!saveData.ui.findMode; hintOn = !!saveData.ui.hintOn; guideSeen = saveData.ui.guideSeen ?? true; }
-function save(){ if (resetting) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify({ game: G.serialize(), ui: { prefMode, findMode, hintOn, guideSeen } })); saveOk = true; savedAt = Date.now(); } catch (e) { saveOk = false; }
+function save(){ if (resetting) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify({ game: G.serialize(), ui: { prefMode, findMode, hintOn, guideSeen, voices: voiceLog } })); saveOk = true; savedAt = Date.now(); } catch (e) { saveOk = false; }
   $("save-st").textContent = saveOk ? "自動保存：" + new Date(savedAt).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "保存できません（このブラウザでは保存が使えません）"; }
 // 季節ごとの陸地の色（明・暗）。冬は雪の多い県を白くする
 const LAND = { light: ["#eef2dc", "#dfeccb", "#f4e5cc", "#e9e2cd"], dark: ["#2c382f", "#27392c", "#3b332a", "#2b3237"] }, SNOW = { light: "#ffffff", dark: "#5c6772" };
@@ -292,17 +295,39 @@ const shortR = r => nm(G.cities[r.stops[0]]) + "〜" + nm(G.cities[r.stops[r.sto
 function banner(title, sub, voice){ banners.push([title, sub || "", voice || ""]); }
 // 地域の声: 物流の状態に応じた住民・生産者のひとこと（特産品を織り込む）
 const VOICES = {
-  open: ["これで{p}も遠くの町に届けられるね！", "{p}を待っている人に、やっと届けられます。"],
-  first: ["うちの{p}が{d}に届いたって！", "{d}まで{p}が届くようになったんだね。"],
-  s2: ["最近は{p}の注文が増えて、毎日忙しいよ。", "{p}の出荷が安定してきました。ありがたいことです。"],
-  s3: ["出荷が順調だから、{p}の作業場を広げることになったんだ。", "{p}の取引先が増えて、人を増やすことにしました。"],
-  jam: ["注文は増えているんだけど、荷物がなかなか出発しないんだよね。", "倉庫に{p}の箱が積み上がってきました……。"],
-  late: ["せっかくの{p}が、予定の日に届かなかったみたい……。", "{p}の到着が遅れて、取引先に謝ってきました。"],
-  fixed: ["最近は予定どおり届くようになったよ。助かっている！", "{p}がまた順調に出ていくようになりました。"],
-  ok: ["{p}は今日も順調に出荷できています。", "荷物が予定どおりに動いていて、安心です。"] };
-const voice = (c, kind, d) => { const a = VOICES[kind]; return "「" + a[c.i % a.length].replace("{p}", c.prod).replace("{d}", d ? d.name : "") + "」"; };
+  open: ["これで{p}も遠くの町に届けられるね！", "{p}を待っている人に、やっと届けられます。", "トラックが来るようになったって、町じゅうの話題だよ。", "うちの{p}、どこまで行けるか楽しみだなあ。", "道はあっても運ぶ人がいなくてね。本当に助かります。", "今日は開通祝いだ！ {p}を積めるだけ積んでいってよ。"],
+  first: ["うちの{p}が{d}に届いたって！", "{d}まで{p}が届くようになったんだね。", "{d}の人が{p}を手に取るところ、見てみたいなあ。", "『{d}から注文が来たよ』って、朝からみんな大さわぎです。", "{d}行きの最初の1箱、記念に写真を撮っておきました。"],
+  s2: ["最近は{p}の注文が増えて、毎日忙しいよ。", "{p}の出荷が安定してきました。ありがたいことです。", "トラックが時間どおりに来るから、段取りが組みやすくなったよ。", "『いつ届くの？』と聞かれて、自信を持って答えられるようになりました。", "{p}の箱づめ、手伝いの人をお願いすることにしたんだ。"],
+  s3: ["出荷が順調だから、{p}の作業場を広げることになったんだ。", "{p}の取引先が増えて、人を増やすことにしました。", "新しい工場の煙突、見えるかい？ {p}のおかげだよ。", "若い人が『{p}の仕事をしたい』って戻ってきてくれたんです。", "町に新しいお店が増えたよ。物流さまさまだね。"],
+  jam: ["注文は増えているんだけど、荷物がなかなか出発しないんだよね。", "倉庫に{p}の箱が積み上がってきました……。", "トラック、もう1台来てくれないかなあ。積みきれなかったよ。", "{p}の箱で通路がふさがりそうです。早めにお願いします。", "次の便まであと何時間だろう。時計ばかり見ちゃうな。"],
+  late: ["せっかくの{p}が、予定の日に届かなかったみたい……。", "{p}の到着が遅れて、取引先に謝ってきました。", "『まだ届かないの？』って電話が、今日だけで3本目です。", "納期に間に合わなくて、注文がひとつ取り消しになりました……。", "楽しみに待っていたお客さんに、申し訳ないなあ。", "今度こそ間に合わせたい。{p}は準備できているんだけど。"],
+  fixed: ["最近は予定どおり届くようになったよ。助かっている！", "{p}がまた順調に出ていくようになりました。", "倉庫がすっきり片づいたよ。やっと床が見えた！", "取引先から『最近は早いね』と言ってもらえました。", "謝りの電話をしなくてよくなって、ほっとしています。"],
+  ok: ["{p}は今日も順調に出荷できています。", "荷物が予定どおりに動いていて、安心です。", "トラックの運転手さんと、すっかり顔なじみになったよ。", "今日の{p}も、いい出来ですよ。", "遠くの町から届いた荷物を開けるのが、毎日の楽しみなんだ。", "子どもたちが、トラックに手を振るのが日課になりました。", "次はどの県とつながるのかな。地図を見るのが楽しいよ。", "定時に来て、定時に出る。あたりまえがありがたいね。"],
+  okF: ["{p}は鮮度がいのち。早く届くとうれしいね。", "『{p}がおいしかった』って手紙が届いたよ。"],   // 食べ物の県だけ
+  okC: ["{p}はていねいに箱づめしています。大事に運んでくださいね。", "『{p}を長く使っています』って手紙が届いたよ。"],   // 工芸品・工業製品の県だけ
+  peak: ["{p}がいちばんおいしい季節です。たくさん届けてくださいね。", "旬の{p}で大忙し！ 猫の手も借りたいよ。", "今年の{p}は出来がいいよ。全国の人に味わってほしいなあ。", "この時期だけは、{p}の箱がいくらあっても足りないんだ。"],
+  sn0: ["桜が咲いたよ。トラックの屋根にも花びらが乗っているね。", "あたたかくなって、荷物の積みおろしも楽になりました。", "新生活の季節だね。届け先に新しい名前が増えたよ。"],
+  sn1: ["暑いねえ。運転手さんに冷たいお茶を出したよ。", "夏祭りの準備で、町がにぎやかです。", "夕立の前に、積みこみを終わらせたいな。"],
+  sn2: ["山が色づいてきたよ。運転中の景色もいいでしょう。", "実りの秋。あちこちの特産品が届いてうれしいね。", "朝晩は冷えてきました。運転手さんも体に気をつけて。"],
+  sn3: ["寒い中、今日も来てくれてありがとう。", "年末は荷物が多いね。みんなで手伝うよ。", "こたつで、届いた荷物を開けるのが楽しみです。"],
+  sn3S: ["今朝は一面の雪。トラックの屋根もまっ白だね。", "雪かきをして、トラックの道をあけておいたよ。"] };   // 雪の多い県だけ
+const CRAFT = new Set(["書籍", "金箔", "めがね", "刃物", "自動車部品", "真珠", "医薬品", "デニム", "タオル"]);
+// 同じ県でも日によって違う声が出るよう、県と日付から選ぶ（1日の中では変わらない）
+const mix = (a, b) => { let h = Math.imul(a, 73856093) ^ Math.imul(b, 19349663); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return (h ^ (h >>> 15)) >>> 0; };
+const voicePool = (c, kind) => kind === "ok" ? VOICES.ok.concat(VOICES[CRAFT.has(c.prod) ? "okC" : "okF"]) : kind === "sn3" && SNOWY.has(c.id) ? VOICES.sn3.concat(VOICES.sn3S) : VOICES[kind];
+const voice = (c, kind, d) => { const a = voicePool(c, kind); return "「" + a[(mix(c.i + 1, Math.floor(G.t / 24) + 1) >>> 8) % a.length].replaceAll("{p}", c.prod).replaceAll("{d}", d ? d.name : "") + "」"; };
+// 順調なときの声: ふだんの声・発展段階・旬・季節の話題から、日替わりで選ぶ
+function moodKind(c, lv, sg){ if (lv === 2) return "late"; if (lv === 1) return "jam"; const k = ["ok", "ok", "sn" + G.season()]; if (sg === 3) k.push("s3"); else if (sg === 2) k.push("s2"); if (c.peak.includes(G.season())) k.push("peak", "peak");
+  return k[mix(c.i + 7, Math.floor(G.t / 24) + 3) % k.length]; }
+// 届いた声の記録（右の「地域の声」に出す）
+let voiceLog = []; const esc = s => String(s).replace(/[&<>"]/g, ch => "&#" + ch.charCodeAt(0) + ";");
+function heard(c, text, tone){ voiceLog.push({ t: G.t, c: c.i, text, tone: tone || "ok" }); if (voiceLog.length > 12) voiceLog.shift(); renderVoices(); }
+function told(c, kind, d){ const v = voice(c, kind, d); heard(c, v); return `${c.pref}の声：${v}`; }
+function renderVoices(){ $("voices").innerHTML = voiceLog.length ? voiceLog.slice(-4).reverse().map(e => { const c = G.cities[e.c];
+    return `<button type="button" class="hrow vrow" data-c="${e.c}"><span class="pill ${e.tone === "late" ? "late" : e.tone === "jam" ? "warnc" : "ok"}">${c.pref}</span><span>${esc(e.text)}<small>　${Math.floor(e.t / 24) + 1}日目</small></span></button>`; }).join("")
+    : `<p style="margin:0;font-size:12px;color:var(--muted)">つながった県から、ここに声が届きます。</p>`; }
 const STAGE = ["未接続", "物流開通", "物流定着", "地域産業発展"], MARK = ["", "小屋", "倉庫", "工場"], stars = n => n >= 2 ? `<span class="stars">${"★".repeat(n - 1)}</span>` : "";
-const lastVoice = {}; function say2(c, kind){ if (G.t - (lastVoice[c.i] ?? -99) < 48) return; lastVoice[c.i] = G.t; G.log.push({ t: G.t, kind: "v", c: c.i, text: voice(c, kind), tone: kind }); }
+const lastVoice = {}; function say2(c, kind){ if (G.t - (lastVoice[c.i] ?? -99) < 48) return; lastVoice[c.i] = G.t; heard(c, voice(c, kind), kind); }
 function pumpBanner(now){ const b = $("banner"); if (now < bannerUntil) return; if (!banners.length) { b.classList.remove("show"); return; }
   const [t, s, v] = banners.shift(); b.classList.remove("show"); void b.offsetWidth; b.innerHTML = `<b>${t}</b><span>${s}</span>${v ? `<span class="voice">${v}</span>` : ""}`; b.classList.add("show"); bannerUntil = now + 3200; }
 function reason(c, st){
@@ -348,7 +373,7 @@ function renderHealth(){ const sv = G.served(), prob = G.cities.filter(c => stat
 function renderCity(){ const sec = $("city-sec"); if (sel < 0) { sec.hidden = true; return; } sec.hidden = false; const c = G.cities[sel], sv = G.served().has(c.i), un = G.unlocked.has(c.reg);
   let h = `<h3>${kenOf(c)}　${c.name}</h3><div style="font-size:12px;color:var(--muted)">${REGIONS[c.reg]}地方・特産：${c.prod}${c.peak.length ? `（旬：${c.peak.map(q => SEASONS[q]).join("・")}${c.peak.includes(G.season()) ? `。いま旬で出荷 ${PEAK_FACTOR}倍` : `。季節外れで出荷 ${OFF_FACTOR}倍`}）` : "（季節による増減なし）"}</div>`;
   if (sv) { const sg = G.stageOf(c), need = sg === 1 ? GROW_WEEKS[0] : sg === 2 ? GROW_WEEKS[1] : 0, st0 = stat[c.i] || G.cityStatus(c);
-    h += `<p style="font-size:12px;margin:4px 0"><b>${STAGE[sg]}</b> ${stars(sg)}（地図のマーク：${MARK[sg]}）　${need ? `安定した週 ${c.goodWeeks}/${need}（遵守率90%以上の週を数えます）` : "この県の産業は発展しました"}<span class="voice">${voice(c, st0.level === 2 ? "late" : st0.level === 1 ? "jam" : sg === 3 ? "s3" : sg === 2 ? "s2" : "ok")}</span></p>`; }
+    h += `<p style="font-size:12px;margin:4px 0"><b>${STAGE[sg]}</b> ${stars(sg)}（地図のマーク：${MARK[sg]}）　${need ? `安定した週 ${c.goodWeeks}/${need}（遵守率90%以上の週を数えます）` : "この県の産業は発展しました"}<span class="voice">${voice(c, moodKind(c, st0.level, sg))}</span></p>`; }
   if (!selFound) h += `<p style="font-size:12px">地図でこの都市を探して押してみてください。 <button type="button" data-a="reveal">場所を見る</button></p>`;
   if (!un) h += `<p>${REGIONS[c.reg]}地方はまだ進出していません。</p>`;
   else if (!sv) h += `<p><span class="pill warnc">未接続</span> つなぐと、見込み 約${r10(G.forecast([c.i]))}箱/週 の荷物が動きます。</p><button type="button" class="primary" data-a="start">ここから路線を作る</button>`;
@@ -374,13 +399,13 @@ function consumeFx(now){ const grows = []; for (const e of G.fx) {
     if (e.type === "deliver") { const a = agg[e.c] = agg[e.c] || { fee: 0, late: 0 }; a.fee += e.fee; if (!e.ok) a.late++; }
     else if (e.type === "season" || e.type === "seasonSoon") { const sv = G.served(), up = G.cities.filter(c => sv.has(c.i) && c.peak.includes(e.s)).sort((a, b) => b.mass - a.mass);
       const list = up.length ? "出荷が増える県：" + up.slice(0, 5).map(c => `${c.pref}（${c.prod}）`).join("・") + (up.length > 5 ? ` ほか${up.length - 5}県` : "") : "接続中の県に、旬を迎える特産品はありません";
-      banner(e.type === "season" ? `${SEASONS[e.s]}になりました` : `もうすぐ${SEASONS[e.s]}（約3日後）`, list, e.type === "season" && up.length ? `${up[0].pref}の声：「${up[0].prod}の出荷が忙しくなる季節です。」` : ""); }
+      banner(e.type === "season" ? `${SEASONS[e.s]}になりました` : `もうすぐ${SEASONS[e.s]}（約3日後）`, list, e.type === "season" && up.length ? told(up[0], "peak") : ""); }
     else if (e.type === "complete") banner("全国物流網が完成！", `47都道府県で納期遵守率${GOAL * 100}%以上を${GOAL_WEEKS}週達成　／　車両 <span class="big">${G.completed.trucks}台</span>`);
-    else if (e.type === "first") { const o = G.cities[e.o], d = G.cities[e.d]; banner(`${kenOf(o)}の${o.prod}が初出荷！ 祝い金 +${FIRST_BONUS.toLocaleString()}G`, `${o.name} → ${d.name}　／　特産品の初出荷 <span class="big">${G.firsts.size}</span>/47`, `${o.pref}の声：${voice(o, "first", d)}`); }
+    else if (e.type === "first") { const o = G.cities[e.o], d = G.cities[e.d]; banner(`${kenOf(o)}の${o.prod}が初出荷！ 祝い金 +${FIRST_BONUS.toLocaleString()}G`, `${o.name} → ${d.name}　／　特産品の初出荷 <span class="big">${G.firsts.size}</span>/47`, told(o, "first", d)); }
     else if (e.type === "grow") { grows.push(e); pops.push({ c: e.c, text: "★".repeat(e.stage - 1), color: "warn", born: now, dur: 3000, big: true }); } }
   for (const sg of [3, 2]) { const g = grows.filter(e => e.stage === sg).map(e => G.cities[e.c]); if (!g.length) continue;   // 同じ週の発展は1つのお知らせにまとめる
     const who = g.length <= 3 ? g.map(kenOf).join("・") : `${g.slice(0, 3).map(c => c.pref).join("・")}など${g.length}県`;
-    banner(sg === 3 ? `${who}の産業が発展！` : `${who}で物流が定着！`, sg === 3 ? `安定した配送が${GROW_WEEKS[1]}週続き、地図のマークが工場に変わりました　／　発展した県 <span class="big">${G.developed()}</span>/47` : `安定した配送が${GROW_WEEKS[0]}週続き、地図のマークが小屋から倉庫に変わりました`, `${g[0].pref}の声：${voice(g[0], sg === 3 ? "s3" : "s2")}`); }
+    banner(sg === 3 ? `${who}の産業が発展！` : `${who}で物流が定着！`, sg === 3 ? `安定した配送が${GROW_WEEKS[1]}週続き、地図のマークが工場に変わりました　／　発展した県 <span class="big">${G.developed()}</span>/47` : `安定した配送が${GROW_WEEKS[0]}週続き、地図のマークが小屋から倉庫に変わりました`, told(g[0], sg === 3 ? "s3" : "s2")); }
   G.fx.length = 0;
   if (now > aggAt) { aggAt = now + 900; for (const k in agg) { const a = agg[k]; if (a.fee > 0) pops.push({ c: +k, text: "+" + Math.round(a.fee) + "G", color: a.late ? "warn" : "good", born: now, dur: 1500 }); } agg = {}; }
   while (G.reports.length > seenWeeks) { const a = G.reports[seenWeeks], b = G.reports[seenWeeks - 1], p = a.rev - a.upkeep; seenWeeks++; renderWeekly();
@@ -418,14 +443,17 @@ function renderHint(){ const h = $("hint");
   else if (!G.completed) h.innerHTML = `<b>全国47都道府県がつながりました。</b><br>納期遵守率${GOAL * 100}%以上の週を${GOAL_WEEKS}週続けると、全国物流網の完成です（現在 <b>${G.streak}/${GOAL_WEEKS}週</b>）。`;
   else h.innerHTML = `<b>全国物流網が完成しました（第${G.completed.week}週）。</b><br>ここからは記録に挑戦できます。遵守率${GOAL * 100}%以上の週の記録：最高利益 ${G.records.profit === null ? "—" : fmtG(G.records.profit)} ／ 最少車両 ${G.records.trucks === null ? "—" : G.records.trucks + "台"}`; }
 let msgT = 0; function say(m){ if (!m) return; $("msg").textContent = m; clearTimeout(msgT); msgT = setTimeout(() => $("msg").textContent = "", 5000); }
+let ambT = -99, ambAt = 0;
+function ambient(){ const now = performance.now(); if (G.t - ambT < 6 || now < ambAt) return; const sv = G.served(), cs = G.cities.filter(c => sv.has(c.i) && stat[c.i] && !stat[c.i].level && G.t - (lastVoice[c.i] ?? -99) >= 48);
+  if (!cs.length) return; const c = cs[Math.floor(Math.random() * cs.length)]; ambT = G.t; ambAt = now + 8000; say2(c, moodKind(c, 0, G.stageOf(c))); }
 function hud(){ const d = Math.floor(G.t / 24) + 1, hh = Math.floor(G.t % 24), mm = Math.floor(G.t % 1 * 60 / 10) * 10, ot = G.onTime();
-  refreshStatus(); checkChanges(); if (!building) renderHint(); if (!hold) { renderHealth(); renderRouteList(); renderRegions(); if (sel >= 0) renderCity(); if (changes.some(ch => !ch.after)) renderResults(); } $("s-first").textContent = G.firsts.size + "/47"; $("s-dev").textContent = G.developed() + "/47"; $("s-season").textContent = `${SEASONS[G.season()]}（あと${Math.max(1, Math.ceil(((G.seasonNo + 1) * SEASON_H - G.t) / 24))}日）`;
+  refreshStatus(); ambient(); checkChanges(); if (!building) renderHint(); if (!hold) { renderHealth(); renderRouteList(); renderRegions(); if (sel >= 0) renderCity(); if (changes.some(ch => !ch.after)) renderResults(); } $("s-first").textContent = G.firsts.size + "/47"; $("s-dev").textContent = G.developed() + "/47"; $("s-season").textContent = `${SEASONS[G.season()]}（あと${Math.max(1, Math.ceil(((G.seasonNo + 1) * SEASON_H - G.t) / 24))}日）`;
   $("s-time").textContent = `${d}日目 ${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`; $("s-money").style.color = G.money < 0 ? col.bad : "";
   $("s-ot").textContent = ot === null ? "—" : (ot * 100).toFixed(0) + "%"; $("s-ot").style.color = ot === null ? "" : ot >= 0.95 ? col.good : ot >= 0.85 ? col.warn : col.bad;
   $("s-lf").textContent = (G.lf * 100).toFixed(0) + "%"; $("s-cov").textContent = G.served().size + "/47";
   const out = []; for (let k = G.log.length - 1; k >= 0 && out.length < 9; k--) { const e = G.log[k];
-    if (e.kind === "v") { const c = G.cities[e.c]; out.push(`<div><span class="pill ${e.tone === "late" ? "late" : e.tone === "jam" ? "warnc" : "ok"}">声</span><span>${c.pref}：${e.text}</span></div>`); }
-    else if (e.kind === "s") out.push(`<div><span class="pill wk">季節</span><span>${SEASONS[e.s]}になりました</span></div>`);
+    if (e.kind === "v") continue;   // 以前の保存データに残る声は飛ばす（声は「地域の声」に出す）
+    if (e.kind === "s") out.push(`<div><span class="pill wk">季節</span><span>${SEASONS[e.s]}になりました</span></div>`);
     else if (e.kind === "g") { const c = G.cities[e.c]; out.push(`<div><span class="pill wk">${e.stage === 3 ? "発展" : "定着"}</span><span>${kenOf(c)} ${"★".repeat(e.stage - 1)}</span></div>`); }
     else if (e.kind === "f") { const o = G.cities[e.o]; out.push(`<div><span class="pill wk">初出荷</span><span>${o.pref}の${o.prod}</span></div>`); }
     else if (e.kind === "w") out.push(`<div><span class="pill wk">第${e.rep.week}週</span><span>配達 ${e.rep.n}箱・遵守率 ${(e.rep.rate * 100).toFixed(0)}%・収支 ${fmtG(e.rep.rev - e.rep.upkeep)}</span></div>`);
@@ -473,7 +501,7 @@ $("hint").addEventListener("click", e => { const id = e.target.id;
   else if (id === "b-undo") { building.pop(); renderHint(); }
   else if (id === "b-ok") { const before = G.served(), r0 = G.rate, err = G.addRoute(building);
     if (err) say(err); else { const added = building.filter(i => !before.has(i)).map(i => G.cities[i].pref), dq = (G.rate - r0) * 168; track("開通 " + shortR(G.routes[G.routes.length - 1]), building); building = null;
-      banner(added.length ? `路線開通！ ${added.join("・")}がつながりました` : "新しい路線が開通！", `つながった都道府県 ${before.size} → <span class="big">${G.served().size}</span>　／　配送需要 ${dq >= 0 ? "+" : ""}約${r10(dq)}箱/週${G.lastBonus ? `　／　開通祝い金 <span class="big">+${G.lastBonus.toLocaleString()}G</span>` : ""}`, added.length ? `${added[0]}の声：${voice(G.cities[G.byPref[added[0]]], "open")}` : ""); }
+      banner(added.length ? `路線開通！ ${added.join("・")}がつながりました` : "新しい路線が開通！", `つながった都道府県 ${before.size} → <span class="big">${G.served().size}</span>　／　配送需要 ${dq >= 0 ? "+" : ""}約${r10(dq)}箱/週${G.lastBonus ? `　／　開通祝い金 <span class="big">+${G.lastBonus.toLocaleString()}G</span>` : ""}`, added.length ? told(G.cities[G.byPref[added[0]]], "open") : ""); }
     renderHint(); } });
 function minusTruck(r, big){ const stops = r.stops.slice(), nm = shortR(r), err = G.removeTruck(r, big); if (err) say(err); else { track("減便 " + nm, stops); banner(`減便 ${nm}`, `維持費 <span class="big">−${(big ? UPKEEP_BIG : UPKEEP_WEEK).toLocaleString()}G/週</span>　／　車両は車庫へ（売却するか、他の路線の増車に使えます）`); } }
 function plusTruck(r, big){ const h0 = G.headway(r), err = G.addTruck(r, false, 0, big); if (err) return say(err); track((big ? "大型を追加 " : "増便 ") + shortR(r), r.stops);
@@ -487,6 +515,7 @@ function syncToggles(){ $("m-name").textContent = prefMode ? "県名" : "都市�
 $("m-name").onclick = () => { prefMode = !prefMode; syncToggles(); renderRoutes(); renderResults(); };
 $("m-find").onclick = () => { findMode = !findMode; if (!findMode) selFound = true; syncToggles(); renderCity(); };
 syncToggles();
+$("voices").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) { sel = +b.dataset.c; selFound = !findMode; renderCity(); $("city-sec").scrollIntoView({ block: "nearest" }); } });
 $("health").addEventListener("click", e => { if (e.target.id === "hint-tg") { hintOn = !hintOn; renderHealth(); renderCity(); renderRouteList(); return; } const b = e.target.closest("[data-c]"); if (b) { sel = +b.dataset.c; selFound = !findMode; renderCity(); $("city-sec").scrollIntoView({ block: "nearest" }); } });
 $("routes").addEventListener("mouseover", e => { const c = e.target.closest(".route"); hoverCard = c ? +c.dataset.rid : null; });
 $("routes").addEventListener("mouseleave", () => { hoverCard = null; });
@@ -531,7 +560,8 @@ $("guide-btn").onclick = () => openGuide(0); $("m-legend").onclick = () => openG
 document.addEventListener("keydown", e => { if (guideEl.open) return; if (e.code === "Space" && e.target.tagName !== "BUTTON") { e.preventDefault(); setSpeed(speed ? 0 : 1); } });
 
 G.onChange = renderRoutes;
-G.fx.length = 0; readColors(); resize(); fit(false); renderRoutes(); renderWeekly(); renderResults(); setMode("normal"); setSpeed(1); hud(); if (!guideSeen) openGuide(0);
+G.fx.length = 0; readColors(); resize(); fit(false); if (saveData && saveData.ui && Array.isArray(saveData.ui.voices)) voiceLog = saveData.ui.voices.filter(e => G.cities[e.c] && typeof e.text === "string").slice(-12);
+renderRoutes(); renderWeekly(); renderResults(); renderVoices(); setMode("normal"); setSpeed(1); hud(); if (!guideSeen) openGuide(0);
 new ResizeObserver(() => { resize(); }).observe(mapEl);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", readColors);
 new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
